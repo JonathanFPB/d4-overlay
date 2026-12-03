@@ -15,8 +15,12 @@ if (!['patch', 'minor', 'major'].includes(bump)) {
   process.exit(1);
 }
 
+// gh pode não estar no PATH em terminais abertos antes da instalação
+const fs = require('fs');
+const GH = ['C:\\Program Files\\GitHub CLI\\gh.exe'].find((p) => fs.existsSync(p)) ? '"C:\\Program Files\\GitHub CLI\\gh.exe"' : 'gh';
+
 let token;
-try { token = out('gh auth token'); } catch {
+try { token = out(`${GH} auth token`); } catch {
   console.error('GitHub CLI não está logado. Rode: gh auth login');
   process.exit(1);
 }
