@@ -203,6 +203,8 @@ function initAutoUpdate() {
   try { ({ autoUpdater } = require('electron-updater')); } catch { return; }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('checking-for-update', () => console.log('update: verificando…'));
+  autoUpdater.on('update-not-available', (i) => console.log('update: já está na última versão', i?.version));
   autoUpdater.on('update-available', (i) => setUpdate({ state: 'downloading', version: i.version, percent: 0 }));
   autoUpdater.on('download-progress', (p) => setUpdate({ ...updateState, state: 'downloading', percent: Math.round(p.percent) }));
   autoUpdater.on('update-downloaded', (i) => setUpdate({ state: 'ready', version: i.version }));

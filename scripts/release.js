@@ -30,13 +30,13 @@ run(`npm version ${bump} --no-git-tag-version`);
 const version = require(path.join(root, 'package.json')).version;
 console.log(`\n== Publicando v${version}\n`);
 
-// 2) gera o instalador e publica no GitHub Releases
+// 2) registra a versão no git e envia o código + tag (o GitHub exige a tag antes da release)
 run('node scripts/make-icon.js');
-run('npx electron-builder --win nsis --publish always', { env: { ...process.env, GH_TOKEN: token } });
-
-// 3) registra a versão no git e envia o código
 run('git add -A');
 run(`git commit -m "Versão ${version}"`);
 run(`git tag v${version}`);
 run('git push --follow-tags');
+
+// 3) gera o instalador e publica no GitHub Releases (exe + latest.yml que o atualizador lê)
+run('npx electron-builder --win nsis --publish always', { env: { ...process.env, GH_TOKEN: token } });
 console.log(`\n✔ v${version} publicada. Os apps instalados vão atualizar sozinhos na próxima abertura.`);
