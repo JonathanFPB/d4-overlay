@@ -37,6 +37,16 @@ run(`git commit -m "Versão ${version}"`);
 run(`git tag v${version}`);
 run('git push --follow-tags');
 
-// 3) gera o instalador e publica no GitHub Releases (exe + latest.yml que o atualizador lê)
-run('npx electron-builder --win nsis --publish always', { env: { ...process.env, GH_TOKEN: token } });
+// 3) gera o instalador do zero (dist limpa, para não sobrar latest.yml de outra versão)...
+fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
+run('npx electron-builder --win nsis --publish never');
+
+// 4) ...e publica no GitHub Releases com os 3 arquivos de uma vez (exe, blockmap e o
+// latest.yml que o atualizador lê). Publicar pelo próprio electron-builder às vezes
+// cria a release em duplicidade e aborta antes de enviar o latest.yml.
+const files = [`D4-Overlay-Setup-${version}.exe`, `D4-Overlay-Setup-${version}.exe.blockmap`, 'latest.yml']
+  .map((f) => `"dist/${f}"`).join(' ');
+const latest = fs.readFileSync(path.join(root, 'dist', 'latest.yml'), 'utf8');
+if (!latest.includes(`version: ${version}`)) throw new Error('latest.yml não corresponde à versão ' + version);
+run(`${GH} release create v${version} ${files} --title "${version}" --notes "Versão ${version}"`, { env: { ...process.env, GH_TOKEN: token } });
 console.log(`\n✔ v${version} publicada. Os apps instalados vão atualizar sozinhos na próxima abertura.`);
