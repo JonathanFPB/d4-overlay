@@ -125,7 +125,8 @@ const COLOR_CLASS = {
  */
 function renderTemplate(template, vars = {}, ctx = {}) {
   if (!template) return '';
-  let str = resolveConditionals(String(template), ctx);
+  // colchetes escapados ("\[x\]") são texto literal
+  let str = resolveConditionals(String(template), ctx).replace(/\\([[\]])/g, '$1');
 
   // 1) blocos numéricos [expr|fmt|]
   const nums = [];

@@ -109,17 +109,62 @@ function affixHtml(gd, nid, values, ctx) {
   return lines.filter(Boolean).join('<br>');
 }
 
+// magicType do jogo: 2 = único, 3 = item de conjunto, 4 = único mítico
 function itemRarity(gd, it) {
-  if (it.mythic) return 'mythic';
-  if (/_Unique_/i.test(it.id)) return 'unique';
+  const mt = gd.item(it.id)?.magicType;
+  if (it.mythic || mt === 4) return 'mythic';
+  if (mt === 3) return 'set';
+  if (mt === 2 || /_Unique_/i.test(it.id)) return 'unique';
   if (it.aspects?.length) return 'legendary';
   return 'rare';
+}
+
+/** Se o afixo for "+N na contagem do conjunto X", devolve { setKey, n }. */
+function setCountAffix(gd, nid, values) {
+  const a = gd.affixById.get(nid);
+  const attr = (a?.attributes || []).find((x) => gd.attr(x.id)?.name === 'Set_Item_Count');
+  if (!attr) return null;
+  const setKey = gd.setById.get(attr.param);
+  return setKey ? { setKey, n: values?.[0] ?? attr.value ?? 1 } : null;
+}
+
+/** Bônus de 2/3/5 peças de um conjunto de talismãs. */
+function setInfo(gd, setKey) {
+  const def = gd.d.itemSets?.[setKey] || gd.ptr?.itemSets?.[setKey];
+  if (!def) return null;
+  return {
+    key: setKey,
+    name: gd.str('itemSets', setKey)?.name || setKey,
+    bonuses: (def.bonuses || []).map((b) => {
+      const loc = gd.str('affixes', b.affix);
+      return { required: b.required, html: loc?.desc ? renderTemplate(loc.desc, {}, {}) : escapeHtml(b.affix) };
+    }),
+  };
 }
 
 function buildGear(gd, data, profile) {
   const out = [];
   const slots = Object.keys(profile.items || {}).map(Number)
     .sort((a, b) => (SLOT_ORDER.indexOf(a) + 1 || 99) - (SLOT_ORDER.indexOf(b) + 1 || 99));
+
+  // quantas "peças" de cada conjunto a build tem: talismãs do conjunto + afixos "+1 na contagem"
+  // (bônus horádrico ou afixo do próprio item, ex.: Tocha Infernígnea). O selo pode reduzir
+  // o número de peças exigido (Set_Item_Discount, ex.: Selo da Mente de Diamante).
+  const setPieces = {};
+  let setDiscount = 0;
+  for (const slot of slots) {
+    const it = data.items[profile.items[slot]];
+    if (!it) continue;
+    const key = gd.item(it.id)?.set;
+    if (key) setPieces[key] = (setPieces[key] || 0) + 1;
+    for (const af of [...(it.explicits || []), ...(it.horadric ? [it.horadric] : [])]) {
+      const extra = setCountAffix(gd, af.nid, af.values);
+      if (extra) setPieces[extra.setKey] = (setPieces[extra.setKey] || 0) + extra.n;
+      const disc = (gd.affixById.get(af.nid)?.attributes || []).find((x) => gd.attr(x.id)?.name === 'Set_Item_Discount');
+      if (disc) setDiscount += Number(af.values?.[0] ?? disc.value ?? 1) || 0;
+    }
+  }
+
   for (const slot of slots) {
     const it = data.items[profile.items[slot]];
     if (!it) continue;
@@ -129,6 +174,12 @@ function buildGear(gd, data, profile) {
     const typeName = base?.type ? (gd.str('itemTypes', base.type)?.name || base.type) : '';
     // lendários/raros têm nome aleatório no jogo: mostramos o tipo do item
     const name = rarity === 'legendary' || rarity === 'rare' ? typeName || gd.itemName(it.id) : gd.itemName(it.id);
+    const set = base?.set ? setInfo(gd, base.set) : null;
+    if (set) {
+      set.pieces = setPieces[base.set] || 0;
+      set.discount = setDiscount;
+      for (const b of set.bonuses) b.active = set.pieces >= b.required - setDiscount;
+    }
 
     // poder único: é um afixo com descrição dentro dos explícitos
     const explicits = [];
@@ -175,6 +226,8 @@ function buildGear(gd, data, profile) {
       sockets: (it.sockets || []).map((s) => gd.itemName(s)),
       // bônus da temporada (talismãs/selo): poder do conjunto aplicado no item
       setBonus: it.horadric ? affixHtml(gd, it.horadric.nid, it.horadric.values, ctx) : null,
+      // talismã de conjunto: nome do conjunto, peças na build e bônus de 2/3/5
+      set,
     });
   }
   return out;

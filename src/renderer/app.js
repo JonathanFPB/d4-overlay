@@ -321,7 +321,14 @@ function placeNear(tt, r) {
 }
 
 // ------------------------------------------------------------------ gear
-const RARITY_LABEL = { mythic: 'Único Mítico', unique: 'Único', legendary: 'Lendário', rare: 'Raro' };
+const RARITY_LABEL = { mythic: 'Único Mítico', unique: 'Único', legendary: 'Lendário', rare: 'Raro', set: 'Item de Conjunto' };
+
+function setBlock(s) {
+  const disc = s.discount ? ` <span class="t-dim">(selo: −${s.discount} peça${s.discount > 1 ? 's' : ''} exigida${s.discount > 1 ? 's' : ''})</span>` : '';
+  const bonuses = s.bonuses.map((b) => `
+    <div class="setb ${b.active ? 'on' : 'off'}"><span class="req">(${b.required}${s.discount ? '→' + Math.max(1, b.required - s.discount) : ''})</span><div>${b.html}</div></div>`).join('');
+  return `<div class="setbox"><div class="setname">${esc(s.name)} <span class="t-dim">· ${s.pieces} peça${s.pieces === 1 ? '' : 's'} na build</span>${disc}</div>${bonuses}</div>`;
+}
 
 /** Corpo com os detalhes do item (usado na lista e no tooltip). */
 function itemBody(g) {
@@ -331,7 +338,7 @@ function itemBody(g) {
   const tp = g.tempered.map((a) => `<li class="temper ${a.greater ? 'greater' : ''}">${a.html}</li>`).join('');
   const sock = g.sockets.length ? `<div class="sockets">Engastes: <b>${g.sockets.map(esc).join(', ')}</b></div>` : '';
   const set = g.setBonus ? `<li class="setbonus">${g.setBonus}</li>` : '';
-  return `${uniq}${asp}<ul class="affixes">${ex}${tp}${set}</ul>${sock}`;
+  return `${uniq}${asp}<ul class="affixes">${ex}${tp}${set}</ul>${sock}${g.set ? setBlock(g.set) : ''}`;
 }
 
 function itemTooltip(g) {
@@ -354,7 +361,7 @@ const DOLL_CHARMS = [20, 21, 22, 23, 24, 25, 26];
 function slotCell(g, slot, fallbackName) {
   if (!g) return `<div class="slot empty-slot"><span class="sl">${esc(fallbackName || '')}</span><span class="sn">—</span></div>`;
   const greater = g.explicits.filter((a) => a.greater).length + g.tempered.filter((a) => a.greater).length;
-  const sub = g.aspects[0]?.name || (g.uniquePower ? (g.rarity === 'mythic' ? 'Mítico' : 'Único') : '');
+  const sub = g.set ? g.set.name : g.aspects[0]?.name || (g.uniquePower || g.rarity === 'mythic' || g.rarity === 'unique' ? (g.rarity === 'mythic' ? 'Mítico' : 'Único') : '');
   return `
     <div class="slot ${g.rarity}" data-slot="${slot}">
       <span class="sl">${esc(g.slotName)}</span>

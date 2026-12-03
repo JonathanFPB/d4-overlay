@@ -225,6 +225,8 @@ ipcMain.on('hoverLock', (_e, over) => {
 ipcMain.on('open', (_e, url) => { if (/^https:\/\/(www\.)?maxroll\.gg\//.test(url)) shell.openExternal(url); });
 
 // ------------------------------------------------------------ app
+// autoteste roda isolado (pasta própria), sem disputar com o overlay instalado
+if (process.env.D4_SHOT) app.setPath('userData', path.join(process.env.D4_SHOT, 'userdata'));
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
 
