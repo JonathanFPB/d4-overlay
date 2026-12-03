@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>D4 Overlay</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="frame">
+    <header id="top">
+      <div class="brand" title="Arraste para mover">
+        <span class="sigil">✠</span>
+        <div class="titles">
+          <div id="buildName">D4 Overlay</div>
+          <div id="buildSub" class="sub">Nenhuma build importada</div>
+        </div>
+      </div>
+      <div class="win-btns">
+        <button id="btnLock" class="icon" title="Travar: o mouse atravessa o overlay (Ctrl+Shift+F)">🔓</button>
+        <button id="btnBuilds" class="icon" title="Builds e configurações">⚙</button>
+        <button id="btnHide" class="icon" title="Ocultar (Ctrl+Shift+D)">✕</button>
+      </div>
+    </header>
+
+    <div id="updateBar" class="hidden"></div>
+
+    <div id="profileBar" class="hidden">
+      <select id="profileSel" title="Variante da build"></select>
+      <button id="btnSource" class="link" title="Abrir no Maxroll">Maxroll ↗</button>
+    </div>
+
+    <nav id="tabs" class="hidden">
+      <button data-tab="paragon" class="active">Paragon</button>
+      <button data-tab="gear">Equipamento</button>
+      <button data-tab="skills">Habilidades</button>
+    </nav>
+
+    <main id="content">
+      <div id="loading" class="empty">Carregando dados do jogo…<br><small>(na primeira vez baixa ~25 MB do Maxroll)</small></div>
+      <section id="tab-paragon" class="tab"></section>
+      <section id="tab-gear" class="tab hidden"></section>
+      <section id="tab-skills" class="tab hidden"></section>
+      <section id="tab-builds" class="tab hidden">
+        <h2>Importar build do Maxroll</h2>
+        <p class="hint">Cole o link de um <b>guia</b> ou do <b>planner</b> (maxroll.gg/d4/…)</p>
+        <form id="importForm">
+          <input id="importUrl" type="text" placeholder="https://maxroll.gg/d4/build-guides/…" autocomplete="off" spellcheck="false">
+          <button type="submit" id="importBtn" class="btn">Importar</button>
+        </form>
+        <div id="importMsg" class="msg"></div>
+
+        <h2>Minhas builds</h2>
+        <ul id="buildList"></ul>
+
+        <h2>Configurações</h2>
+        <label class="row">Idioma dos textos
+          <select id="localeSel">
+            <option value="pt-BR">Português (Brasil)</option>
+            <option value="en-US">English</option>
+          </select>
+        </label>
+        <label class="row">Opacidade
+          <input id="opacity" type="range" min="0.4" max="1" step="0.02">
+        </label>
+        <div class="hotkeys">
+          <h3>Atalhos (funcionam com o jogo em foco)</h3>
+          <div id="hotkeyList"></div>
+          <p class="hint">Use o jogo em <b>Tela cheia em janela</b> (borderless). Em tela cheia exclusiva o overlay não aparece por cima.</p>
+        </div>
+        <p class="hint" id="versionInfo"></p>
+      </section>
+    </main>
+    <footer id="status"></footer>
+  </div>
+  <div id="tooltip" class="hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

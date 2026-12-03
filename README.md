@@ -1,0 +1,58 @@
+# D4 Overlay
+
+Overlay para Diablo IV que importa builds do **Maxroll** e mostra, por cima do jogo:
+
+- **Paragon**: rota passo a passo (os objetivos numerados do Maxroll), quantos pontos gastar até cada um, o tabuleiro desenhado na rotação certa e o glifo de cada tabuleiro. Dá para marcar o progresso por atalho, sem sair do jogo.
+- **Equipamento**: por slot, aspecto/poder único, afixos (★ = afixo maior, `OP` = prioridade de obra-prima), têmpera e engastes.
+- **Habilidades**: barra de skills e a ordem dos pontos na árvore, incluindo os modificadores.
+
+Os textos vêm em **pt-BR** ou inglês, com os mesmos dados que o planner do Maxroll usa.
+
+## Como usar
+
+```powershell
+npm install
+npm start
+```
+
+1. Clique em ⚙ e cole um link do Maxroll: guia (`maxroll.gg/d4/build-guides/...`) ou planner (`maxroll.gg/d4/planner/...`).
+2. Escolha a variante da build (Starter, Endgame, Pushing…) no seletor do topo.
+3. Jogue com o Diablo IV em **Tela cheia em janela** (borderless). Em tela cheia exclusiva nenhum overlay aparece.
+
+### Atalhos
+
+| Atalho | Ação |
+|---|---|
+| `Ctrl+Shift+D` | Mostrar / ocultar |
+| `Ctrl+Shift+F` | Travar: o mouse atravessa o overlay (para jogar com ele visível) |
+| `Ctrl+Shift+N` | Paragon: marcar o próximo objetivo como feito |
+| `Ctrl+Shift+B` | Paragon: desfazer |
+| `Ctrl+Shift+T` | Trocar aba |
+
+O ícone na bandeja do Windows também mostra, oculta, destrava e fecha o app.
+
+## É seguro?
+
+O overlay é só uma janela transparente "sempre por cima". Ele **não** lê a memória do jogo, não injeta nada e não envia comandos ao jogo. Os únicos acessos à rede são ao Maxroll, para baixar a build e os dados do jogo.
+
+## Estrutura
+
+- `src/main.js`: janela, atalhos, bandeja, armazenamento (`%APPDATA%/d4overlay/store.json`)
+- `src/lib/maxroll.js`: importa a build e monta o modelo (equipamento, habilidades, rota do paragon)
+- `src/lib/gamedata.js`: baixa e mantém em cache os dados do jogo (revalida a cada 12h)
+- `src/lib/text.js`: converte os templates de texto do jogo em HTML
+- `src/renderer/`: interface
+
+### Desenvolvimento
+
+```powershell
+npm run test:import -- "https://maxroll.gg/d4/build-guides/dance-of-knives-rogue-guide"
+```
+
+Imprime a build importada no terminal e verifica se o paragon está conectado.
+
+## Limitações conhecidas
+
+- Usa a API pública e não oficial do planner do Maxroll. Se o Maxroll mudar o formato, o importador precisa de ajuste.
+- Os bônus de conjunto do Selo Horádrico mostram `#` no lugar de números, porque esses valores dependem do personagem.
+- A contagem de pontos entre objetivos é calculada pelo menor caminho entre os nós marcados na build, então pode diferir em 1–2 pontos da ordem que o autor imaginou.

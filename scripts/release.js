@@ -1,0 +1,38 @@
+'use strict';
+// Publica uma nova versão no GitHub Releases (os apps instalados se atualizam sozinhos).
+// Uso: npm run release -- [patch|minor|major]   (padrão: patch → 0.1.0 vira 0.1.1)
+// Requer: GitHub CLI logado (gh auth login).
+const { execSync } = require('child_process');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const run = (cmd, opts = {}) => execSync(cmd, { cwd: root, stdio: 'inherit', ...opts });
+const out = (cmd) => execSync(cmd, { cwd: root, encoding: 'utf8' }).trim();
+
+const bump = process.argv[2] || 'patch';
+if (!['patch', 'minor', 'major'].includes(bump)) {
+  console.error('Use: npm run release -- patch|minor|major');
+  process.exit(1);
+}
+
+let token;
+try { token = out('gh auth token'); } catch {
+  console.error('GitHub CLI não está logado. Rode: gh auth login');
+  process.exit(1);
+}
+
+// 1) sobe a versão no package.json (sem criar tag do git; o electron-builder cria a release)
+run(`npm version ${bump} --no-git-tag-version`);
+const version = require(path.join(root, 'package.json')).version;
+console.log(`\n== Publicando v${version}\n`);
+
+// 2) gera o instalador e publica no GitHub Releases
+run('node scripts/make-icon.js');
+run('npx electron-builder --win nsis --publish always', { env: { ...process.env, GH_TOKEN: token } });
+
+// 3) registra a versão no git e envia o código
+run('git add -A');
+run(`git commit -m "Versão ${version}"`);
+run(`git tag v${version}`);
+run('git push --follow-tags');
+console.log(`\n✔ v${version} publicada. Os apps instalados vão atualizar sozinhos na próxima abertura.`);
