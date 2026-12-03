@@ -35,7 +35,7 @@ run('node scripts/make-icon.js');
 run('git add -A');
 run(`git commit -m "Versão ${version}"`);
 run(`git tag v${version}`);
-run('git push --follow-tags');
+run(`git push origin HEAD v${version}`);
 
 // 3) gera o instalador do zero (dist limpa, para não sobrar latest.yml de outra versão)...
 fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
