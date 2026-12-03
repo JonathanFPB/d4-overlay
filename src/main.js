@@ -2,7 +2,7 @@
 // D4 Overlay — processo principal do Electron.
 // O overlay é só uma janela transparente "sempre por cima": não lê memória,
 // não injeta nada e não interage com o processo do jogo.
-const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, nativeImage, screen, shell } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, nativeImage, screen, shell, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { iconPNG } = require('./lib/icon');
@@ -218,6 +218,8 @@ function initAutoUpdate() {
 ipcMain.handle('appInfo', () => ({ version: app.getVersion(), update: updateState }));
 ipcMain.on('hide', () => { win.hide(); updateTray(); });
 ipcMain.on('clickThrough', (_e, on) => setClickThrough(!!on));
+// copia o código do filtro para a área de transferência (o usuário cola no jogo)
+ipcMain.handle('copy', (_e, text) => { if (typeof text === 'string' && text.length < 100000) clipboard.writeText(text); return true; });
 // travado: o cursor sobre o botão de cadeado deixa a janela clicável só ali
 ipcMain.on('hoverLock', (_e, over) => {
   if (clickThrough) win.setIgnoreMouseEvents(!over, { forward: true });

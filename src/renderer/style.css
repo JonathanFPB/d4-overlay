@@ -85,8 +85,8 @@ button.link:hover { color: var(--gold-hi); text-decoration: underline; }
 #tabs { display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); }
 #tabs button {
   flex: 1; background: transparent; border: 1px solid transparent; border-bottom: none;
-  padding: 6px 4px; color: var(--dim);
-  font-family: Georgia, serif; font-size: 13px; border-radius: 4px 4px 0 0;
+  padding: 6px 2px; color: var(--dim); white-space: nowrap;
+  font-family: Georgia, serif; font-size: 12.5px; border-radius: 4px 4px 0 0;
 }
 #tabs button:hover { color: var(--text); }
 #tabs button.active { color: var(--gold-hi); background: var(--panel); border-color: var(--line); }
@@ -300,6 +300,17 @@ h3 { font-size: 12px; color: var(--gold); margin: 10px 0 6px; font-weight: 600; 
 .seq li .cnt { color: var(--imp); font-weight: 600; }
 .seq li.mod .nm { color: #9fb5ff; padding-left: 10px; }
 .seq li.passive .nm { color: #c9b98a; }
+
+/* ---------------- filtro de itens */
+.filter-card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; }
+.filter-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.fname { font-family: Georgia, serif; color: var(--gold-hi); font-size: 14px; }
+.fhint { font-size: 11px; color: var(--dim); margin-top: 2px; }
+.filter-card .btn { white-space: nowrap; }
+.filter-card details { margin-top: 6px; font-size: 11px; color: var(--dim); }
+.filter-card summary { cursor: pointer; }
+.rules { margin: 4px 0 0; padding-left: 20px; color: var(--text); }
+.rules li { padding: 1px 0; }
 
 /* ---------------- builds/config */
 #importForm { display: flex; gap: 6px; }

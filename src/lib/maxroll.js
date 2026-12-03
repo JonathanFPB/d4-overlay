@@ -3,6 +3,7 @@
 // para um modelo pronto para exibir no overlay.
 const { renderTemplate, escapeHtml } = require('./text');
 const { UA } = require('./gamedata');
+const { buildFilters } = require('./lootfilter');
 
 const PROFILE_API = 'https://planners.maxroll.gg/profiles/d4/';
 
@@ -479,6 +480,7 @@ function buildModel(gd, raw, meta = {}) {
     source: meta.guideUrl || `https://maxroll.gg/d4/planner/${raw.id}`,
     activeProfile: meta.profileIndex ?? data.activeProfile ?? 0,
     profiles,
+    lootFilters: buildFilters(data),
   };
 }
 

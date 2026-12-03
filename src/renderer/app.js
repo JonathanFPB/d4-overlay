@@ -62,6 +62,7 @@ function renderAll() {
   renderParagon();
   renderGear();
   renderSkills();
+  renderFilter();
   renderBuildList();
   showTab(m ? ui.tab : 'builds');
 }
@@ -440,6 +441,40 @@ function renderSkills() {
   $('#skillVar')?.addEventListener('change', (e) => { ui.skillVariant = +e.target.value; renderSkills(); });
 }
 
+// ------------------------------------------------------------------ filtro de itens
+function renderFilter() {
+  const el = $('#tab-filter');
+  const m = ui.model;
+  if (!m) { el.innerHTML = ''; return; }
+  const filters = m.lootFilters || [];
+  if (!filters.length) {
+    el.innerHTML = '<div class="empty">Esta build não tem filtro de itens no Maxroll.<br><small>Tente ⟳ (atualizar) na lista de builds: o autor pode ter adicionado depois.</small></div>';
+    return;
+  }
+  el.innerHTML = `
+    <h2>Filtro de itens da build</h2>
+    <p class="hint">O Maxroll publica filtros prontos para esta build: eles destacam no chão os itens com os afixos certos e escondem o resto.
+    Copie um código e importe no jogo, na tela de <b>filtro de itens</b> (opção de importar), colando com <b>Ctrl+V</b>.</p>
+    ${filters.map((f, i) => `
+      <div class="filter-card">
+        <div class="filter-head">
+          <div><div class="fname">${esc(f.name)}</div>${f.hint ? `<div class="fhint">${esc(f.hint)}</div>` : ''}</div>
+          <button class="btn" data-copy="${i}">Copiar código</button>
+        </div>
+        ${f.rules.length ? `<details><summary>${f.rules.length} regras</summary><ol class="rules">${f.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details>` : ''}
+      </div>`).join('')}
+    <p class="hint">Dica: os códigos mudam quando o autor atualiza a build. Use ⟳ na lista de builds para pegar a versão mais recente.</p>`;
+  for (const b of el.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      await d4.copy(filters[+b.dataset.copy].code);
+      const old = b.textContent;
+      b.textContent = 'Copiado ✓';
+      b.disabled = true;
+      setTimeout(() => { b.textContent = old; b.disabled = false; }, 1800);
+    });
+  }
+}
+
 // ------------------------------------------------------------------ builds/config
 function renderBuildList() {
   $('#buildList').innerHTML = ui.builds.length ? ui.builds.map((b) => `
@@ -560,7 +595,7 @@ d4.on('hotkey', (k) => {
   if (!ui.model) return;
   if (k === 'next') advance(1);
   if (k === 'prev') advance(-1);
-  if (k === 'tab') { const order = ['paragon', 'gear', 'skills']; showTab(order[(order.indexOf(ui.tab) + 1) % order.length]); }
+  if (k === 'tab') { const order = ['paragon', 'gear', 'skills', 'filter']; showTab(order[(order.indexOf(ui.tab) + 1) % order.length]); }
 });
 window.addEventListener('resize', () => { if (ui.tab === 'paragon') drawBoard(); });
 

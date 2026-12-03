@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('d4', {
   hoverLock: (over) => ipcRenderer.send('hoverLock', over),
   open: (url) => ipcRenderer.send('open', url),
   appInfo: () => ipcRenderer.invoke('appInfo'),
+  copy: (text) => ipcRenderer.invoke('copy', text),
   installUpdate: () => ipcRenderer.send('installUpdate'),
   on: (channel, fn) => {
     if (!['hotkey', 'clickThrough', 'status', 'update'].includes(channel)) return;
