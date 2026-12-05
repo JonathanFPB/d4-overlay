@@ -101,7 +101,7 @@ function createWindow() {
 
   win.on('moved', saveBounds);
   win.on('resized', saveBounds);
-  win.webContents.once('did-finish-load', () => { if (store.settings.collapsed) setCollapsed(true, { restoreIcon: true }); });
+  win.webContents.once('did-finish-load', () => { if (store.settings.collapsed) setCollapsed(true); });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\/(www\.)?maxroll\.gg\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -140,7 +140,8 @@ function dragEnd() {
   saveBounds();
 }
 
-// Recolhida: a janela vira só o ícone (✠) com a borda, no lugar onde ele estava.
+// Recolhida: a janela vira só o ícone (✠) com a borda. Na primeira vez, fica
+// onde o ícone da barra estava; depois, volta para onde o ícone foi deixado.
 // Ao expandir, volta exatamente para a posição e o tamanho de antes.
 let collapsed = false;
 let collapsing = false;
@@ -148,13 +149,21 @@ let fullBounds = null;
 const ICON_SIZE = 42;
 const COLLAPSED_OPACITY = 0.75;
 
-async function setCollapsed(on, { restoreIcon = false } = {}) {
+// o ícone ainda está numa tela que existe? (ex.: monitor desconectado)
+function onScreen(pos) {
+  return !!pos && screen.getAllDisplays().some(({ workArea: a }) =>
+    pos.x + ICON_SIZE / 2 >= a.x && pos.x + ICON_SIZE / 2 < a.x + a.width &&
+    pos.y + ICON_SIZE / 2 >= a.y && pos.y + ICON_SIZE / 2 < a.y + a.height);
+}
+
+async function setCollapsed(on) {
   if (!win || win.isDestroyed() || on === collapsed || collapsing) return;
   collapsing = true;
   try {
     if (on) {
       fullBounds = win.getBounds();
-      let pos = restoreIcon && store.settings.iconPos;
+      // o ícone volta para onde ele estava da última vez
+      let pos = onScreen(store.settings.iconPos) ? store.settings.iconPos : null;
       if (!pos) {
         // centro do ícone na tela, para o ícone recolhido ficar exatamente onde ele já estava
         let c = { x: 30, y: 28 };
