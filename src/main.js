@@ -101,7 +101,7 @@ function createWindow() {
 
   win.on('moved', saveBounds);
   win.on('resized', saveBounds);
-  win.webContents.once('did-finish-load', () => { if (store.settings.collapsed) setCollapsed(true); });
+  win.webContents.once('did-finish-load', () => { if (store.settings.collapsed) setCollapsed(true, { restoreIcon: true }); });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\/(www\.)?maxroll\.gg\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -109,10 +109,13 @@ function createWindow() {
 }
 
 function saveBounds() {
-  const b = win.getBounds();
-  // recolhida, guarda a altura cheia (para voltar ao tamanho certo)
-  if (collapsed) b.height = fullHeight;
-  store.settings.bounds = b;
+  if (collapsed) {
+    // recolhida: a janela é só o ícone; guarda onde ele está e mantém o tamanho cheio salvo
+    const [x, y] = win.getPosition();
+    store.settings.iconPos = { x, y };
+  } else {
+    store.settings.bounds = win.getBounds();
+  }
   writeStore(store);
 }
 
@@ -137,38 +140,47 @@ function dragEnd() {
   saveBounds();
 }
 
-// Recolhida: só a barra de cima fica visível, mais transparente.
+// Recolhida: a janela vira só o ícone (✠) com a borda, no lugar onde ele estava.
+// Ao expandir, volta exatamente para a posição e o tamanho de antes.
 let collapsed = false;
-let fullHeight = 0;
 let collapsing = false;
-const COLLAPSED_OPACITY = 0.6;
+let fullBounds = null;
+const ICON_SIZE = 42;
+const COLLAPSED_OPACITY = 0.75;
 
-async function setCollapsed(on) {
+async function setCollapsed(on, { restoreIcon = false } = {}) {
   if (!win || win.isDestroyed() || on === collapsed || collapsing) return;
-  const [w, h] = win.getSize();
-  if (on) {
-    collapsing = true;
-    let bar = 50;
-    try { bar = Math.ceil(await win.webContents.executeJavaScript("document.getElementById('top').getBoundingClientRect().height")) + 2; } catch {}
-    if (win.isDestroyed()) return;
-    fullHeight = (store.settings.bounds && store.settings.bounds.height) || h;
-    collapsed = true;
-    collapsing = false;
-    send('collapsed', true);
-    win.setResizable(false);
-    win.setMinimumSize(340, bar);
-    win.setSize(w, bar);
-    win.setOpacity(Math.min(store.settings.opacity, COLLAPSED_OPACITY));
-  } else {
-    collapsed = false;
-    win.setResizable(true);
-    win.setMinimumSize(340, 300);
-    win.setSize(w, Math.max(300, fullHeight || 600));
-    win.setOpacity(store.settings.opacity);
-    send('collapsed', false);
-  }
-  store.settings.collapsed = collapsed;
-  writeStore(store);
+  collapsing = true;
+  try {
+    if (on) {
+      fullBounds = win.getBounds();
+      let pos = restoreIcon && store.settings.iconPos;
+      if (!pos) {
+        // centro do ícone na tela, para o ícone recolhido ficar exatamente onde ele já estava
+        let c = { x: 30, y: 28 };
+        try { c = await win.webContents.executeJavaScript("(() => { const r = document.querySelector('#top .sigil').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()"); } catch {}
+        if (win.isDestroyed()) return;
+        pos = { x: Math.round(fullBounds.x + c.x - ICON_SIZE / 2), y: Math.round(fullBounds.y + c.y - ICON_SIZE / 2) };
+      }
+      collapsed = true;
+      send('collapsed', true);
+      win.setResizable(false);
+      win.setMinimumSize(ICON_SIZE, ICON_SIZE);
+      win.setBounds({ x: pos.x, y: pos.y, width: ICON_SIZE, height: ICON_SIZE });
+      win.setOpacity(Math.min(store.settings.opacity, COLLAPSED_OPACITY));
+      store.settings.iconPos = pos;
+    } else {
+      collapsed = false;
+      const b = fullBounds || store.settings.bounds;
+      win.setMinimumSize(340, 300);
+      win.setResizable(true);
+      if (b) win.setBounds(b);
+      win.setOpacity(store.settings.opacity);
+      send('collapsed', false);
+    }
+    store.settings.collapsed = collapsed;
+    writeStore(store);
+  } finally { collapsing = false; }
 }
 function toggleCollapsed() { setCollapsed(!collapsed); }
 

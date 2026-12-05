@@ -342,6 +342,11 @@ label.row input[type=range] { flex: 1; max-width: 200px; accent-color: var(--blo
 body.locked #frame { border-color: rgba(230, 168, 76, 0.35); }
 body.locked #top { opacity: 0.85; }
 
-/* ---------------- recolhida (duplo clique na barra) */
+/* ---------------- recolhida (duplo clique na barra): só o ícone com a borda */
 body.collapsed #frame > :not(#top) { display: none !important; }
-body.collapsed #top { border-bottom: none; }
+body.collapsed #top {
+  height: 100%; padding: 0; justify-content: center;
+  border-bottom: none; background: rgba(25, 10, 8, 0.85);
+}
+body.collapsed #top .titles, body.collapsed #top .win-btns { display: none; }
+body.collapsed .brand { gap: 0; }

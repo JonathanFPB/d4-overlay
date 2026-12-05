@@ -548,7 +548,8 @@ $('#btnLock').addEventListener('click', () => d4.setClickThrough(!document.body.
 let overLock = false;
 document.addEventListener('mousemove', (e) => {
   if (!document.body.classList.contains('locked')) return;
-  const over = !!e.target.closest?.('#btnLock');
+  // travado: o botão de cadeado (ou o ícone, se recolhida) continua clicável
+  const over = !!e.target.closest?.(document.body.classList.contains('collapsed') ? '#top' : '#btnLock');
   if (over !== overLock) { overLock = over; d4.hoverLock(over); }
 });
 document.addEventListener('mouseleave', () => { if (overLock) { overLock = false; d4.hoverLock(false); } });
