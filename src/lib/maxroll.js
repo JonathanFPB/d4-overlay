@@ -110,6 +110,30 @@ function affixHtml(gd, nid, values, ctx) {
   return lines.filter(Boolean).join('<br>');
 }
 
+/** Afixo da build: id do jogo (Maxroll) ou só texto (Mobalytics, quando não casou com o jogo). */
+function fxHtml(gd, a, ctx) {
+  if (!a) return '';
+  if (a.text) return `<span class="t-imported">${escapeHtml(a.text)}</span>`;
+  const html = affixHtml(gd, a.nid, a.values, ctx);
+  // build sem valores (Mobalytics só diz quais afixos usar): tira o "#" do lugar do número
+  if (!ctx?.noValues || a.values?.length) return html;
+  return withoutNumber(html);
+}
+
+/** "+# de vida máxima" → "Vida máxima" (builds que só dizem quais afixos usar). */
+function withoutNumber(html) {
+  // tira os <span> de número (podem vir aninhados), deixando só o "#"
+  let out = html, prev;
+  do { prev = out; out = out.replace(/<span class="t-num">([^<]*)<\/span>/g, '$1'); } while (out !== prev);
+  // cada linha: sem o número, sem o "de" que sobra no começo, com inicial maiúscula
+  return out.split(/<br\s*\/?>/).map((line) => line
+    .replace(/[+x×]?#%?\s*/g, '')
+    .replace(/^(\s*(?:<[^>]+>)*)\s*(de|da|do|das|dos|para|of|to)\s+/i, '$1')
+    .trim()
+    .replace(/^((?:<[^>]+>)*)(\p{L})/u, (_, tags, c) => tags + c.toUpperCase()))
+    .join('<br>');
+}
+
 // magicType do jogo: 2 = único, 3 = item de conjunto, 4 = único mítico
 function itemRarity(gd, it) {
   const mt = gd.item(it.id)?.magicType;
@@ -169,12 +193,13 @@ function buildGear(gd, data, profile) {
   for (const slot of slots) {
     const it = data.items[profile.items[slot]];
     if (!it) continue;
-    const ctx = { mythic: !!it.mythic };
+    const ctx = { mythic: !!it.mythic, noValues: !!it.noValues };
     const base = gd.item(it.id);
     const rarity = itemRarity(gd, it);
     const typeName = base?.type ? (gd.str('itemTypes', base.type)?.name || base.type) : '';
     // lendários/raros têm nome aleatório no jogo: mostramos o tipo do item
-    const name = rarity === 'legendary' || rarity === 'rare' ? typeName || gd.itemName(it.id) : gd.itemName(it.id);
+    const name = (rarity === 'legendary' || rarity === 'rare' ? typeName || (it.id && gd.itemName(it.id)) : it.id && gd.itemName(it.id))
+      || it.text || SLOT_NAMES[slot] || '';
     const set = base?.set ? setInfo(gd, base.set) : null;
     if (set) {
       set.pieces = setPieces[base.set] || 0;
@@ -188,8 +213,8 @@ function buildGear(gd, data, profile) {
     for (const ex of it.explicits || []) {
       const a = gd.affixById.get(ex.nid);
       const loc = a && gd.str('affixes', a.key);
-      const html = affixHtml(gd, ex.nid, ex.values, ctx);
-      if (loc?.desc && rarity !== 'rare' && rarity !== 'legendary' && !uniquePower) {
+      const html = fxHtml(gd, ex, ctx);
+      if (!ex.text && loc?.desc && rarity !== 'rare' && rarity !== 'legendary' && !uniquePower) {
         uniquePower = html;
         continue;
       }
@@ -215,18 +240,18 @@ function buildGear(gd, data, profile) {
         const a = gd.affixById.get(asp.nid);
         const loc = a && gd.str('affixes', a.key);
         return {
-          name: loc?.suffix || loc?.prefix || a?.key || 'Aspecto',
-          html: affixHtml(gd, asp.nid, asp.values, ctx),
+          name: asp.text || loc?.suffix || loc?.prefix || a?.key || 'Aspecto',
+          html: asp.text ? '' : fxHtml(gd, asp, ctx),
         };
       }),
       explicits,
       tempered: (it.tempered || []).map((t) => ({
-        html: affixHtml(gd, t.nid, t.values, ctx),
+        html: fxHtml(gd, t, ctx),
         greater: !!t.greater,
       })),
-      sockets: (it.sockets || []).map((s) => gd.itemName(s)),
+      sockets: (it.sockets || []).map((s) => (s && s.text) || gd.itemName(s)),
       // bônus da temporada (talismãs/selo): poder do conjunto aplicado no item
-      setBonus: it.horadric ? affixHtml(gd, it.horadric.nid, it.horadric.values, ctx) : null,
+      setBonus: it.horadric ? fxHtml(gd, it.horadric, ctx) : null,
       // talismã de conjunto: nome do conjunto, peças na build e bônus de 2/3/5
       set,
     });
@@ -393,6 +418,13 @@ function buildParagonStep(gd, step) {
     return path;
   };
 
+  // pontos do caminho por tabuleiro (o caminho pode passar por outros tabuleiros antes do objetivo)
+  const perBoard = (keys) => {
+    const out = {};
+    for (const k of keys) { const b = cellsByKey.get(k)?.board; if (b) out[b] = (out[b] || 0) + 1; }
+    return Object.entries(out).map(([id, n]) => ({ id, name: gd.boardName(id), points: n }));
+  };
+
   let spent = taken.size;
   let wpNum = 0;
   for (const w of data.order || []) {
@@ -417,6 +449,7 @@ function buildParagonStep(gd, step) {
       glyph: cell.kind === 'socket' ? board.glyph : null,
       points: path.length,
       totalAfter: spent,
+      boards: perBoard(path),
     });
   }
   // pontos alocados que não estão no caminho dos waypoints (preenchimento final)
@@ -437,6 +470,7 @@ function buildParagonStep(gd, step) {
     route.push({
       n: wpNum + 1, fill: true, title: 'Completar o restante dos nós marcados',
       points: leftovers.length, totalAfter: spent + leftovers.length,
+      boards: perBoard(leftovers),
       boardName: [...new Set(leftovers.map((k) => cellsByKey.get(k).board))].map((id) => gd.boardName(id)).join(', '),
     });
   }
@@ -478,9 +512,11 @@ function buildModel(gd, raw, meta = {}) {
     updated: raw.date,
     locale: gd.locale,
     source: meta.guideUrl || `https://maxroll.gg/d4/planner/${raw.id}`,
+    sourceName: raw.source === 'mobalytics' ? 'Mobalytics' : 'Maxroll',
+    author: raw.author || null,
     activeProfile: meta.profileIndex ?? data.activeProfile ?? 0,
     profiles,
-    lootFilters: buildFilters(data),
+    lootFilters: raw.source === 'mobalytics' ? [] : buildFilters(data),
   };
 }
 
@@ -490,4 +526,4 @@ async function importBuild(gd, input) {
   return { raw, ref, model: buildModel(gd, raw, ref) };
 }
 
-module.exports = { resolveInput, fetchProfile, buildModel, importBuild, rotate };
+module.exports = { resolveInput, fetchProfile, buildModel, importBuild, rotate, affixHtml, nodeKind, BOARD_W };

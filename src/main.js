@@ -6,8 +6,9 @@ const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, nativeImage, sc
 const path = require('path');
 const fs = require('fs');
 const { iconPNG } = require('./lib/icon');
-const { loadGameData } = require('./lib/gamedata');
-const { importBuild, buildModel } = require('./lib/maxroll');
+const { loadGameData, fetchCached } = require('./lib/gamedata');
+const { importBuild: importMaxroll, buildModel } = require('./lib/maxroll');
+const mobalytics = require('./lib/mobalytics');
 
 const HOTKEYS = {
   toggle: 'Control+Shift+D',      // mostrar/ocultar
@@ -50,6 +51,28 @@ async function ensureGameData() {
   return gd;
 }
 
+// textos em inglês: o Mobalytics identifica tudo pelo nome em inglês
+let enStrings = null;
+async function englishStrings() {
+  if (store.settings.locale === 'en-US') return gd.s;
+  if (!enStrings) enStrings = JSON.parse(await fetchCached('data.enus.json', cacheDir()));
+  return enStrings;
+}
+
+/** Importa de qualquer fonte suportada (Maxroll ou Mobalytics). */
+async function importAny(input) {
+  await ensureGameData();
+  if (mobalytics.isMobalytics(input)) {
+    send('status', 'Lendo a build do Mobalytics…');
+    try {
+      const { raw, ref, missing } = await mobalytics.importBuild(gd, await englishStrings(), input);
+      if (missing.length) console.warn('mobalytics: sem correspondência:', missing.join(', '));
+      return { raw, ref, model: buildModel(gd, raw, ref), missing };
+    } finally { send('status', ''); }
+  }
+  return importMaxroll(gd, input);
+}
+
 async function getModel(id) {
   if (!id) return null;
   if (modelCache.has(id)) return modelCache.get(id);
@@ -62,7 +85,7 @@ async function getModel(id) {
 }
 
 function buildList() {
-  return store.builds.map((b) => ({ id: b.id, name: b.raw.name, className: b.raw.class, updated: b.raw.date, importedAt: b.importedAt }));
+  return store.builds.map((b) => ({ id: b.id, name: b.raw.name, className: b.raw.class, updated: b.raw.date, importedAt: b.importedAt, source: b.raw.source || 'maxroll' }));
 }
 
 // ------------------------------------------------------------ window
@@ -103,7 +126,7 @@ function createWindow() {
   win.on('resized', saveBounds);
   win.webContents.once('did-finish-load', () => { if (store.settings.collapsed) setCollapsed(true); });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\/(www\.)?maxroll\.gg\//.test(url)) shell.openExternal(url);
+    if (OPEN_OK.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
 }
@@ -231,23 +254,21 @@ ipcMain.handle('state', async () => {
 });
 
 ipcMain.handle('import', async (_e, input) => {
-  await ensureGameData();
-  const { raw, ref, model } = await importBuild(gd, input);
+  const { raw, ref, model, missing } = await importAny(input);
   const existing = store.builds.findIndex((b) => b.id === raw.id);
   const entry = { id: raw.id, raw, ref, importedAt: Date.now() };
   if (existing >= 0) store.builds[existing] = entry; else store.builds.unshift(entry);
   store.currentId = raw.id;
   writeStore(store);
   modelCache.set(raw.id, model);
-  return { builds: buildList(), currentId: raw.id, model };
+  return { builds: buildList(), currentId: raw.id, model, missing: missing?.length || 0 };
 });
 
 ipcMain.handle('refresh', async (_e, id) => {
   const b = store.builds.find((x) => x.id === id);
   if (!b) throw new Error('Build não encontrada.');
   modelCache.delete(id);
-  await ensureGameData();
-  const { raw, ref, model } = await importBuild(gd, b.ref?.guideUrl || id);
+  const { raw, ref, model } = await importAny(b.ref?.guideUrl || id);
   Object.assign(b, { raw, ref: { ...b.ref, ...ref }, importedAt: Date.now() });
   writeStore(store);
   modelCache.set(id, model);
@@ -273,7 +294,7 @@ ipcMain.handle('settings', async (_e, patch) => {
   store.settings = { ...store.settings, ...patch };
   writeStore(store);
   if (patch.opacity != null && !collapsed) win.setOpacity(Math.min(1, Math.max(0.3, patch.opacity)));
-  if (localeChanged) { gd = null; modelCache.clear(); }
+  if (localeChanged) { gd = null; enStrings = null; modelCache.clear(); }
   return { settings: store.settings, model: localeChanged ? await getModel(store.currentId) : undefined };
 });
 
@@ -313,7 +334,8 @@ ipcMain.handle('copy', (_e, text) => { if (typeof text === 'string' && text.leng
 ipcMain.on('hoverLock', (_e, over) => {
   if (clickThrough) win.setIgnoreMouseEvents(!over, { forward: true });
 });
-ipcMain.on('open', (_e, url) => { if (/^https:\/\/(www\.)?maxroll\.gg\//.test(url)) shell.openExternal(url); });
+const OPEN_OK = /^https:\/\/(www\.)?(maxroll\.gg|mobalytics\.gg)\//;
+ipcMain.on('open', (_e, url) => { if (OPEN_OK.test(url)) shell.openExternal(url); });
 
 // ------------------------------------------------------------ app
 // autoteste roda isolado (pasta própria), sem disputar com o overlay instalado

@@ -57,6 +57,8 @@ function renderAll() {
   $('#profileBar').classList.toggle('hidden', !m);
   $('#tabs').classList.toggle('hidden', !m);
   if (m) {
+    $('#btnSource').textContent = `${m.sourceName || 'Maxroll'} ↗`;
+    $('#btnSource').title = `Abrir no ${m.sourceName || 'Maxroll'}`;
     $('#profileSel').innerHTML = m.profiles.map((p, i) => `<option value="${i}" ${i === ui.profileIdx ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   }
   renderParagon();
@@ -69,7 +71,8 @@ function renderAll() {
 
 function fmtDate(s) {
   if (!s) return '';
-  const d = new Date(s.replace(' ', 'T') + 'Z');
+  const iso = s.replace(' ', 'T');
+  const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : iso + 'Z');
   return isNaN(d) ? s : d.toLocaleDateString('pt-BR');
 }
 
@@ -104,6 +107,10 @@ function renderParagon() {
     ? `<label class="row" style="margin-top:0">Etapa <select id="stepSel">${p.paragon.map((s, i) => `<option value="${i}" ${i === ui.stepIdx ? 'selected' : ''}>${esc(s.name)} (${s.totalPoints} pts)</option>`).join('')}</select></label>`
     : `<div class="hint" style="margin-top:0">${esc(step.name)} · ${step.totalPoints} pontos</div>`;
 
+  // tabuleiros onde o próximo objetivo gasta pontos (o caminho pode passar por outros tabuleiros)
+  const touched = new Map((next?.boards || []).filter((b) => b.points > 0).map((b) => [b.id, b.points]));
+  const elsewhere = (next?.boards || []).filter((b) => b.points > 0 && b.id !== next.board);
+
   let nextHtml;
   if (next) {
     const glyph = next.glyph ? ` <span class="kind-socket">· Glifo: ${esc(next.glyph.name)}${next.glyph.level ? ` (nv ${next.glyph.level})` : ''}</span>` : '';
@@ -112,6 +119,8 @@ function renderParagon() {
         <div class="label">Próximo objetivo · ${next.n}/${step.route.length}</div>
         <div class="title kind-${next.kind || ''}">${esc(next.title)}</div>
         <div class="meta">${esc(next.boardName)}${glyph} · gaste <b>${next.points}</b> ponto${next.points === 1 ? '' : 's'} (total ≈ ${next.totalAfter})</div>
+        ${elsewhere.length ? `<div class="elsewhere">${next.fill ? 'Pontos por tabuleiro:' : '⚠ Também tem ponto em outro tabuleiro:'} ${(next.boards || []).filter((b) => b.points > 0)
+          .map((b) => `<button class="link" data-goto="${esc(b.id)}"><b>${b.points}</b> em ${esc(b.name)}</button>`).join(', ')}</div>` : ''}
         ${next.desc ? `<div class="desc">${next.desc}</div>` : ''}
         <div class="actions">
           <button class="btn" id="btnDone">Feito ✓</button>
@@ -128,8 +137,9 @@ function renderParagon() {
 
   const curBoard = ui.boardSel || next?.board || step.boards[0]?.id;
   const chips = step.boards.map((b) => `
-    <button class="board-chip ${b.id === curBoard ? 'active' : ''} ${b.id === next?.board ? 'current' : ''}" data-board="${esc(b.id)}">
-      ${esc(b.name)}<small>${b.glyph ? esc(b.glyph.name) + (b.glyph.level ? ' ' + b.glyph.level : '') : 'sem glifo'} · ${b.points} pts</small>
+    <button class="board-chip ${b.id === curBoard ? 'active' : ''} ${b.id === next?.board ? 'current' : ''} ${touched.has(b.id) ? 'touched' : ''}" data-board="${esc(b.id)}"
+      ${touched.has(b.id) ? `title="O próximo objetivo gasta ${touched.get(b.id)} ponto(s) aqui"` : ''}>
+      ${touched.has(b.id) ? `<span class="badge">+${touched.get(b.id)}</span>` : ''}${esc(b.name)}<small>${b.glyph ? esc(b.glyph.name) + (b.glyph.level ? ' ' + b.glyph.level : '') : 'sem glifo'} · ${b.points} pts</small>
     </button>`).join('');
 
   const route = step.route.map((r) => `
@@ -163,6 +173,7 @@ function renderParagon() {
   $('#btnDone')?.addEventListener('click', () => advance(1));
   $('#btnUndo')?.addEventListener('click', () => advance(-1));
   $('#btnReset')?.addEventListener('click', () => { setDone(new Set()); renderParagon(); });
+  for (const g of el.querySelectorAll('[data-goto]')) g.addEventListener('click', () => { ui.boardSel = g.dataset.goto; renderParagon(); });
   for (const c of el.querySelectorAll('.board-chip')) c.addEventListener('click', () => { ui.boardSel = c.dataset.board === ui.boardSel ? null : c.dataset.board; renderParagon(); });
   for (const li of el.querySelectorAll('.route li')) {
     li.addEventListener('click', (e) => {
@@ -448,7 +459,9 @@ function renderFilter() {
   if (!m) { el.innerHTML = ''; return; }
   const filters = m.lootFilters || [];
   if (!filters.length) {
-    el.innerHTML = '<div class="empty">Esta build não tem filtro de itens no Maxroll.<br><small>Tente ⟳ (atualizar) na lista de builds: o autor pode ter adicionado depois.</small></div>';
+    el.innerHTML = m.sourceName === 'Mobalytics'
+      ? '<div class="empty">Filtro de itens ainda só para builds do Maxroll.</div>'
+      : '<div class="empty">Esta build não tem filtro de itens no Maxroll.<br><small>Tente ⟳ (atualizar) na lista de builds: o autor pode ter adicionado depois.</small></div>';
     return;
   }
   el.innerHTML = `
@@ -479,8 +492,8 @@ function renderFilter() {
 function renderBuildList() {
   $('#buildList').innerHTML = ui.builds.length ? ui.builds.map((b) => `
     <li class="${b.id === ui.currentId ? 'current' : ''}" data-id="${esc(b.id)}">
-      <span class="bname" data-act="select"><b>${esc(b.name)}</b><small>${esc(b.className)} · ${fmtDate(b.updated)}</small></span>
-      <button class="icon" data-act="refresh" title="Atualizar do Maxroll">⟳</button>
+      <span class="bname" data-act="select"><b>${esc(b.name)}</b><small>${esc(b.className)} · ${b.source === 'mobalytics' ? 'Mobalytics' : 'Maxroll'} · ${fmtDate(b.updated)}</small></span>
+      <button class="icon" data-act="refresh" title="Atualizar do ${b.source === 'mobalytics' ? 'Mobalytics' : 'Maxroll'}">⟳</button>
       <button class="icon" data-act="delete" title="Remover">🗑</button>
     </li>`).join('') : '<li class="hint">Nenhuma build ainda.</li>';
 }
@@ -515,7 +528,7 @@ $('#importForm').addEventListener('submit', async (e) => {
     const r = await d4.importBuild(url);
     Object.assign(ui, { builds: r.builds, currentId: r.currentId });
     $('#importUrl').value = '';
-    msg(`Importada: ${r.model.name} ✓`, 'ok');
+    msg(r.missing ? `Importada: ${r.model.name} ✓ (${r.missing} nome(s) não reconhecido(s) aparecem em inglês)` : `Importada: ${r.model.name} ✓`, 'ok');
     ui.tab = 'paragon';
     setModel(r.model);
   } catch (err) { msg(cleanErr(err), 'err'); }

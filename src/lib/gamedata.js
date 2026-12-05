@@ -163,4 +163,4 @@ async function loadGameData(cacheDir, locale = 'pt-BR', opts = {}) {
   return new GameData(JSON.parse(dataTxt), JSON.parse(strTxt), locale, ptrTxt ? JSON.parse(ptrTxt) : null);
 }
 
-module.exports = { loadGameData, GameData, LOCALES, UA, cleanGender, hashLower };
+module.exports = { loadGameData, fetchCached, GameData, LOCALES, UA, cleanGender, hashLower };

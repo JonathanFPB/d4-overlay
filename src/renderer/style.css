@@ -128,6 +128,8 @@ h3 { font-size: 12px; color: var(--gold); margin: 10px 0 6px; font-weight: 600; 
 .t-b { font-weight: 600; }
 .t-green { color: var(--ok); }
 .t-set { color: #3ee04a; }
+/* afixo do Mobalytics que não casou com os dados do jogo (fica em inglês) */
+.t-imported { font-style: italic; }
 .affixes li.setbonus { margin-top: 3px; padding-top: 4px; border-top: 1px dashed rgba(62, 224, 74, 0.25); }
 .affixes li.setbonus::before { content: "✦"; color: #3ee04a; font-size: 11px; top: 6px; }
 .slot .sset { position: absolute; bottom: 3px; right: 5px; font-size: 10px; color: #3ee04a; }
@@ -150,7 +152,7 @@ h3 { font-size: 12px; color: var(--gold); margin: 10px 0 6px; font-weight: 600; 
 .progress { height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 2px; margin-top: 8px; overflow: hidden; }
 .progress > div { height: 100%; background: linear-gradient(90deg, var(--blood), var(--imp)); }
 
-.boards { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.boards { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; padding-top: 6px; }
 .board-chip {
   background: var(--panel); border: 1px solid var(--line); border-radius: 3px;
   padding: 3px 7px; font-size: 11px; color: var(--text); text-align: left;
@@ -158,6 +160,16 @@ h3 { font-size: 12px; color: var(--gold); margin: 10px 0 6px; font-weight: 600; 
 .board-chip small { display: block; color: var(--dim); font-size: 10px; }
 .board-chip.active { border-color: var(--gold); color: var(--gold-hi); background: var(--panel2); }
 .board-chip.current { box-shadow: inset 0 -2px 0 var(--imp); }
+/* o próximo objetivo gasta pontos neste tabuleiro (mesmo não sendo o tabuleiro do objetivo) */
+.board-chip { position: relative; }
+.board-chip.touched { border-color: #e6a84c; }
+.board-chip .badge {
+  position: absolute; top: -7px; right: -5px;
+  background: #e6a84c; color: #1a120c; font-weight: 700; font-size: 10px;
+  padding: 0 5px; border-radius: 8px; line-height: 15px;
+}
+.next-card .elsewhere { margin-top: 5px; font-size: 12px; color: #e6c27a; }
+.next-card .elsewhere button.link { font-size: 12px; padding: 0; }
 
 .board-wrap { position: relative; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); border-radius: 4px; padding: 6px; }
 .board-wrap canvas { display: block; width: 100%; height: auto; image-rendering: auto; }
