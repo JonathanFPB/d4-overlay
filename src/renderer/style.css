@@ -46,7 +46,7 @@ option { background: #1d1712; }
 
 /* ---------------- header */
 #top {
-  -webkit-app-region: drag;
+  cursor: move;
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 8px 8px 12px;
   background: linear-gradient(180deg, rgba(70, 20, 14, 0.75), rgba(25, 10, 8, 0.6));
@@ -61,7 +61,7 @@ option { background: #1d1712; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .sub { color: var(--dim); font-size: 11px; }
-.win-btns { -webkit-app-region: no-drag; display: flex; gap: 2px; }
+.win-btns { display: flex; gap: 2px; cursor: default; }
 button.icon {
   width: 28px; height: 26px; border: 1px solid transparent; border-radius: 3px;
   background: transparent; color: var(--gold); font-size: 14px;
@@ -341,3 +341,7 @@ label.row input[type=range] { flex: 1; max-width: 200px; accent-color: var(--blo
 
 body.locked #frame { border-color: rgba(230, 168, 76, 0.35); }
 body.locked #top { opacity: 0.85; }
+
+/* ---------------- recolhida (duplo clique na barra) */
+body.collapsed #frame > :not(#top) { display: none !important; }
+body.collapsed #top { border-bottom: none; }

@@ -572,6 +572,14 @@ function setLocked(on) {
   if (!on) overLock = false;
 }
 d4.on('clickThrough', setLocked);
+d4.on('collapsed', (on) => document.body.classList.toggle('collapsed', !!on));
+
+// barra de cima: arrastar move a janela; 2 cliques recolhem/expandem
+const onBar = (e) => e.button === 0 && !e.target.closest('.win-btns');
+$('#top').addEventListener('mousedown', (e) => { if (onBar(e)) { e.preventDefault(); d4.dragStart(); } });
+window.addEventListener('mouseup', () => d4.dragEnd());
+window.addEventListener('blur', () => d4.dragEnd());
+$('#top').addEventListener('dblclick', (e) => { if (onBar(e)) d4.toggleCollapsed(); });
 
 // ------------------------------------------------------------------ atualização
 function renderUpdate(u) {

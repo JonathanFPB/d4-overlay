@@ -80,6 +80,7 @@ function createWindow() {
     frame: false,
     transparent: true,
     resizable: true,
+    maximizable: false,
     alwaysOnTop: true,
     skipTaskbar: false,
     hasShadow: false,
@@ -98,14 +99,78 @@ function createWindow() {
   win.setOpacity(store.settings.opacity);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
-  const saveBounds = () => { store.settings.bounds = win.getBounds(); writeStore(store); };
   win.on('moved', saveBounds);
   win.on('resized', saveBounds);
+  win.webContents.once('did-finish-load', () => { if (store.settings.collapsed) setCollapsed(true); });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\/(www\.)?maxroll\.gg\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
 }
+
+function saveBounds() {
+  const b = win.getBounds();
+  // recolhida, guarda a altura cheia (para voltar ao tamanho certo)
+  if (collapsed) b.height = fullHeight;
+  store.settings.bounds = b;
+  writeStore(store);
+}
+
+// Arrastar pela barra de cima: feito pelo app (e não pela área de arrastar do
+// Windows) para a página receber o duplo clique que recolhe/expande.
+let drag = null;
+function dragStart() {
+  if (drag || !win) return;
+  const c = screen.getCursorScreenPoint();
+  const b = win.getBounds();
+  const follow = () => {
+    const p = screen.getCursorScreenPoint();
+    const x = b.x + p.x - c.x, y = b.y + p.y - c.y;
+    if (x !== drag.x || y !== drag.y) { drag.x = x; drag.y = y; win.setBounds({ x, y, width: b.width, height: b.height }); }
+  };
+  drag = { x: b.x, y: b.y, timer: setInterval(follow, 10) };
+}
+function dragEnd() {
+  if (!drag) return;
+  clearInterval(drag.timer);
+  drag = null;
+  saveBounds();
+}
+
+// Recolhida: só a barra de cima fica visível, mais transparente.
+let collapsed = false;
+let fullHeight = 0;
+let collapsing = false;
+const COLLAPSED_OPACITY = 0.6;
+
+async function setCollapsed(on) {
+  if (!win || win.isDestroyed() || on === collapsed || collapsing) return;
+  const [w, h] = win.getSize();
+  if (on) {
+    collapsing = true;
+    let bar = 50;
+    try { bar = Math.ceil(await win.webContents.executeJavaScript("document.getElementById('top').getBoundingClientRect().height")) + 2; } catch {}
+    if (win.isDestroyed()) return;
+    fullHeight = (store.settings.bounds && store.settings.bounds.height) || h;
+    collapsed = true;
+    collapsing = false;
+    send('collapsed', true);
+    win.setResizable(false);
+    win.setMinimumSize(340, bar);
+    win.setSize(w, bar);
+    win.setOpacity(Math.min(store.settings.opacity, COLLAPSED_OPACITY));
+  } else {
+    collapsed = false;
+    win.setResizable(true);
+    win.setMinimumSize(340, 300);
+    win.setSize(w, Math.max(300, fullHeight || 600));
+    win.setOpacity(store.settings.opacity);
+    send('collapsed', false);
+  }
+  store.settings.collapsed = collapsed;
+  writeStore(store);
+}
+function toggleCollapsed() { setCollapsed(!collapsed); }
 
 function setClickThrough(on) {
   clickThrough = on;
@@ -133,7 +198,7 @@ function updateTray() {
     { label: win?.isVisible() ? `Ocultar (${HOTKEYS.toggle})` : `Mostrar (${HOTKEYS.toggle})`, click: toggleVisible },
     { label: `Travar clique (${HOTKEYS.clickThrough})`, type: 'checkbox', checked: clickThrough, click: () => setClickThrough(!clickThrough) },
     { type: 'separator' },
-    { label: 'Resetar posição da janela', click: () => { const wa = screen.getPrimaryDisplay().workArea; win.setBounds({ width: 460, height: Math.min(900, wa.height - 40), x: wa.x + wa.width - 480, y: wa.y + 20 }); win.show(); } },
+    { label: 'Resetar posição da janela', click: async () => { await setCollapsed(false); const wa = screen.getPrimaryDisplay().workArea; win.setBounds({ width: 460, height: Math.min(900, wa.height - 40), x: wa.x + wa.width - 480, y: wa.y + 20 }); win.show(); } },
     { label: 'Sair', click: () => app.quit() },
   ]));
 }
@@ -186,7 +251,7 @@ ipcMain.handle('settings', async (_e, patch) => {
   const localeChanged = patch.locale && patch.locale !== store.settings.locale;
   store.settings = { ...store.settings, ...patch };
   writeStore(store);
-  if (patch.opacity != null) win.setOpacity(Math.min(1, Math.max(0.3, patch.opacity)));
+  if (patch.opacity != null && !collapsed) win.setOpacity(Math.min(1, Math.max(0.3, patch.opacity)));
   if (localeChanged) { gd = null; modelCache.clear(); }
   return { settings: store.settings, model: localeChanged ? await getModel(store.currentId) : undefined };
 });
@@ -216,6 +281,9 @@ function initAutoUpdate() {
 }
 
 ipcMain.handle('appInfo', () => ({ version: app.getVersion(), update: updateState }));
+ipcMain.on('toggleCollapsed', () => toggleCollapsed());
+ipcMain.on('dragStart', dragStart);
+ipcMain.on('dragEnd', dragEnd);
 ipcMain.on('hide', () => { win.hide(); updateTray(); });
 ipcMain.on('clickThrough', (_e, on) => setClickThrough(!!on));
 // copia o código do filtro para a área de transferência (o usuário cola no jogo)
