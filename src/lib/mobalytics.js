@@ -466,4 +466,4 @@ async function importBuild(gd, en, input) {
   return { raw, ref: { source: 'mobalytics', guideUrl: url, slug }, missing };
 }
 
-module.exports = { isMobalytics, importBuild, convert, fetchDocument, tokenKey, slugify };
+module.exports = { isMobalytics, importBuild, convert, fetchDocument, tokenKey, slugify, Names, humanize };

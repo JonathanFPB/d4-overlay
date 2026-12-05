@@ -461,12 +461,12 @@ function renderFilter() {
   if (!filters.length) {
     el.innerHTML = m.sourceName === 'Mobalytics'
       ? '<div class="empty">Filtro de itens ainda só para builds do Maxroll.</div>'
-      : '<div class="empty">Esta build não tem filtro de itens no Maxroll.<br><small>Tente ⟳ (atualizar) na lista de builds: o autor pode ter adicionado depois.</small></div>';
+      : `<div class="empty">Esta build não tem filtro de itens no ${esc(m.sourceName || 'Maxroll')}.<br><small>Tente ⟳ (atualizar) na lista de builds: o autor pode ter adicionado depois.</small></div>`;
     return;
   }
   el.innerHTML = `
     <h2>Filtro de itens da build</h2>
-    <p class="hint">O Maxroll publica filtros prontos para esta build: eles destacam no chão os itens com os afixos certos e escondem o resto.
+    <p class="hint">O ${esc(m.sourceName || 'Maxroll')} publica filtros prontos para esta build: eles destacam no chão os itens com os afixos certos e escondem o resto.
     Copie um código e importe no jogo, na tela de <b>filtro de itens</b> (opção de importar), colando com <b>Ctrl+V</b>.</p>
     ${filters.map((f, i) => `
       <div class="filter-card">
@@ -492,8 +492,8 @@ function renderFilter() {
 function renderBuildList() {
   $('#buildList').innerHTML = ui.builds.length ? ui.builds.map((b) => `
     <li class="${b.id === ui.currentId ? 'current' : ''}" data-id="${esc(b.id)}">
-      <span class="bname" data-act="select"><b>${esc(b.name)}</b><small>${esc(b.className)} · ${b.source === 'mobalytics' ? 'Mobalytics' : 'Maxroll'} · ${fmtDate(b.updated)}</small></span>
-      <button class="icon" data-act="refresh" title="Atualizar do ${b.source === 'mobalytics' ? 'Mobalytics' : 'Maxroll'}">⟳</button>
+      <span class="bname" data-act="select"><b>${esc(b.name)}</b><small>${esc(b.className)} · ${SOURCE_NAMES[b.source] || 'Maxroll'} · ${fmtDate(b.updated)}</small></span>
+      <button class="icon" data-act="refresh" title="Atualizar do ${SOURCE_NAMES[b.source] || 'Maxroll'}">⟳</button>
       <button class="icon" data-act="delete" title="Remover">🗑</button>
     </li>`).join('') : '<li class="hint">Nenhuma build ainda.</li>';
 }
@@ -612,6 +612,7 @@ d4.appInfo().then((i) => {
   $('#versionInfo').textContent = `D4 Overlay v${i.version} · atualiza sozinho pelo GitHub`;
   renderUpdate(i.update);
 }).catch(() => {});
+const SOURCE_NAMES = { maxroll: 'Maxroll', mobalytics: 'Mobalytics', d2core: 'DiabloCore' };
 d4.on('status', (t) => { $('#status').textContent = t || ''; });
 d4.on('hotkey', (k) => {
   if (!ui.model) return;

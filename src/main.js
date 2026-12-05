@@ -9,6 +9,7 @@ const { iconPNG } = require('./lib/icon');
 const { loadGameData, fetchCached } = require('./lib/gamedata');
 const { importBuild: importMaxroll, buildModel } = require('./lib/maxroll');
 const mobalytics = require('./lib/mobalytics');
+const d2core = require('./lib/d2core');
 
 const HOTKEYS = {
   toggle: 'Control+Shift+D',      // mostrar/ocultar
@@ -59,9 +60,64 @@ async function englishStrings() {
   return enStrings;
 }
 
-/** Importa de qualquer fonte suportada (Maxroll ou Mobalytics). */
+// d2core: a build vem de uma função na nuvem que só o próprio site chama. Abrimos a
+// página numa janela escondida (como um navegador) e pegamos a resposta que ela recebe.
+function fetchD2corePlan(bd) {
+  return new Promise((resolve, reject) => {
+    const w = new BrowserWindow({
+      show: false,
+      width: 1200,
+      height: 900,
+      webPreferences: {
+        partition: 'd2core',
+        preload: path.join(__dirname, 'd2core-preload.js'),
+        contextIsolation: false, // só nesta janela: o preload precisa ver o XMLHttpRequest da página
+        sandbox: true,
+        nodeIntegration: false,
+        backgroundThrottling: false,
+      },
+    });
+    w.webContents.setAudioMuted(true);
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    w.webContents.on('will-navigate', (e, url) => { if (!/^https:\/\/(www\.)?d2core\.com\//.test(url)) e.preventDefault(); });
+    let done = false;
+    const finish = (err, plan) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      ipcMain.removeListener('d2core:plan', onPlan);
+      if (!w.isDestroyed()) w.destroy();
+      err ? reject(err) : resolve(plan);
+    };
+    const onPlan = (e, text) => {
+      if (e.sender !== w.webContents) return;
+      try {
+        const r = JSON.parse(text);
+        const data = JSON.parse(r?.data?.response_data || 'null');
+        if (!data?.data?.variants) return finish(new Error('O d2core não devolveu essa build (código errado ou build privada?).'));
+        finish(null, data.data);
+      } catch { finish(new Error('Resposta do d2core em formato inesperado.')); }
+    };
+    ipcMain.on('d2core:plan', onPlan);
+    const timer = setTimeout(() => finish(new Error('O d2core demorou demais para responder. Tente de novo.')), 45000);
+    w.loadURL(`https://www.d2core.com/d4/planner?bd=${encodeURIComponent(bd)}&lang=enUS`).catch(() => {});
+  });
+}
+
+/** Importa de qualquer fonte suportada (Maxroll, Mobalytics ou d2core). */
 async function importAny(input) {
   await ensureGameData();
+  if (d2core.isD2core(input)) {
+    const ref = d2core.parseLink(input);
+    send('status', 'Abrindo a build no d2core… (pode levar uns segundos)');
+    try {
+      const plan = await fetchD2corePlan(ref.bd);
+      const { raw, missing } = d2core.convert(gd, await englishStrings(), plan, ref);
+      if (missing.length) console.warn('d2core: sem correspondência:', missing.join(', '));
+      const r = { source: 'd2core', guideUrl: `https://www.d2core.com/d4/planner?bd=${ref.bd}${ref.variant ? `&var=${ref.variant}` : ''}`, bd: ref.bd };
+      return { raw, ref: r, model: buildModel(gd, raw, r), missing };
+    } finally { send('status', ''); }
+  }
   if (mobalytics.isMobalytics(input)) {
     send('status', 'Lendo a build do Mobalytics…');
     try {
@@ -334,7 +390,7 @@ ipcMain.handle('copy', (_e, text) => { if (typeof text === 'string' && text.leng
 ipcMain.on('hoverLock', (_e, over) => {
   if (clickThrough) win.setIgnoreMouseEvents(!over, { forward: true });
 });
-const OPEN_OK = /^https:\/\/(www\.)?(maxroll\.gg|mobalytics\.gg)\//;
+const OPEN_OK = /^https:\/\/(www\.)?(maxroll\.gg|mobalytics\.gg|d2core\.com)\//;
 ipcMain.on('open', (_e, url) => { if (OPEN_OK.test(url)) shell.openExternal(url); });
 
 // ------------------------------------------------------------ app
