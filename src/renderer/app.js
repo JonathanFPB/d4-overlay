@@ -444,8 +444,8 @@ function renderSkills() {
     return `<li class="${x.kind}"><span class="pt">${range}</span><span class="nm">${esc(x.label)}</span><span class="cnt">${x.count > 1 ? '×' + x.count : ''}</span></li>`;
   }).join('') : '';
   el.innerHTML = `
-    <h2>Barra de habilidades</h2>
-    <div class="skillbar">${bar}</div>
+    ${bar ? `<h2>Barra de habilidades</h2>
+    <div class="skillbar">${bar}</div>` : ''}
     <h2>Ordem dos pontos ${v ? `<small class="hint">(${v.totalPoints} pontos)</small>` : ''}</h2>
     ${sel}
     <ul class="seq">${seq || '<li>Sem árvore de habilidades.</li>'}</ul>`;
@@ -459,8 +459,8 @@ function renderFilter() {
   if (!m) { el.innerHTML = ''; return; }
   const filters = m.lootFilters || [];
   if (!filters.length) {
-    el.innerHTML = m.sourceName === 'Mobalytics'
-      ? '<div class="empty">Filtro de itens ainda só para builds do Maxroll.</div>'
+    el.innerHTML = ['Mobalytics', 'Infinity Builds'].includes(m.sourceName)
+      ? `<div class="empty">Filtro de itens não vem nas builds do ${esc(m.sourceName)}.</div>`
       : `<div class="empty">Esta build não tem filtro de itens no ${esc(m.sourceName || 'Maxroll')}.<br><small>Tente ⟳ (atualizar) na lista de builds: o autor pode ter adicionado depois.</small></div>`;
     return;
   }
@@ -612,7 +612,7 @@ d4.appInfo().then((i) => {
   $('#versionInfo').textContent = `D4 Overlay v${i.version} · atualiza sozinho pelo GitHub`;
   renderUpdate(i.update);
 }).catch(() => {});
-const SOURCE_NAMES = { maxroll: 'Maxroll', mobalytics: 'Mobalytics', d2core: 'DiabloCore' };
+const SOURCE_NAMES = { maxroll: 'Maxroll', mobalytics: 'Mobalytics', d2core: 'DiabloCore', infinitybuilds: 'Infinity Builds' };
 d4.on('status', (t) => { $('#status').textContent = t || ''; });
 d4.on('hotkey', (k) => {
   if (!ui.model) return;

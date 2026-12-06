@@ -225,4 +225,4 @@ function suggestOrder(gd, boards) {
     .map(([, c]) => ({ board: c.board, index: c.index }));
 }
 
-module.exports = { isD2core, parseLink, convert };
+module.exports = { isD2core, parseLink, convert, suggestOrder };

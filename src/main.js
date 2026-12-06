@@ -10,6 +10,7 @@ const { loadGameData, fetchCached } = require('./lib/gamedata');
 const { importBuild: importMaxroll, buildModel } = require('./lib/maxroll');
 const mobalytics = require('./lib/mobalytics');
 const d2core = require('./lib/d2core');
+const infinitybuilds = require('./lib/infinitybuilds');
 
 const HOTKEYS = {
   toggle: 'Control+Shift+D',      // mostrar/ocultar
@@ -104,9 +105,20 @@ function fetchD2corePlan(bd) {
   });
 }
 
-/** Importa de qualquer fonte suportada (Maxroll, Mobalytics ou d2core). */
+/** Importa de qualquer fonte suportada (Maxroll, Mobalytics, d2core ou códigos do Infinity Builds). */
 async function importAny(input) {
   await ensureGameData();
+  if (infinitybuilds.isInfinityBuilds(input)) {
+    let r = infinitybuilds.convert(gd, input);
+    // colou só algumas abas? junta com as que já estavam salvas desta mesma build
+    const prev = store.builds.find((b) => b.id === r.raw.id)?.ref?.codes;
+    if (prev && Object.keys(prev).some((k) => !r.tabs[k])) {
+      r = infinitybuilds.convert(gd, Object.values({ ...prev, ...r.tabs }).join(' '));
+    }
+    if (r.missing.length) console.warn('infinitybuilds: sem correspondência:', r.missing.join(', '));
+    const ref = { source: 'infinitybuilds', guideUrl: 'https://infinitybuilds.gg/', codes: r.tabs };
+    return { raw: r.raw, ref, model: buildModel(gd, r.raw, ref), missing: r.missing };
+  }
   if (d2core.isD2core(input)) {
     const ref = d2core.parseLink(input);
     send('status', 'Abrindo a build no d2core… (pode levar uns segundos)');
@@ -324,7 +336,7 @@ ipcMain.handle('refresh', async (_e, id) => {
   const b = store.builds.find((x) => x.id === id);
   if (!b) throw new Error('Build não encontrada.');
   modelCache.delete(id);
-  const { raw, ref, model } = await importAny(b.ref?.guideUrl || id);
+  const { raw, ref, model } = await importAny(b.ref?.codes ? Object.values(b.ref.codes).join(' ') : b.ref?.guideUrl || id);
   Object.assign(b, { raw, ref: { ...b.ref, ...ref }, importedAt: Date.now() });
   writeStore(store);
   modelCache.set(id, model);
@@ -390,7 +402,7 @@ ipcMain.handle('copy', (_e, text) => { if (typeof text === 'string' && text.leng
 ipcMain.on('hoverLock', (_e, over) => {
   if (clickThrough) win.setIgnoreMouseEvents(!over, { forward: true });
 });
-const OPEN_OK = /^https:\/\/(www\.)?(maxroll\.gg|mobalytics\.gg|d2core\.com)\//;
+const OPEN_OK = /^https:\/\/(www\.)?(maxroll\.gg|mobalytics\.gg|d2core\.com|infinitybuilds\.gg)\//;
 ipcMain.on('open', (_e, url) => { if (OPEN_OK.test(url)) shell.openExternal(url); });
 
 // ------------------------------------------------------------ app

@@ -512,7 +512,7 @@ function buildModel(gd, raw, meta = {}) {
     updated: raw.date,
     locale: gd.locale,
     source: meta.guideUrl || `https://maxroll.gg/d4/planner/${raw.id}`,
-    sourceName: { mobalytics: 'Mobalytics', d2core: 'DiabloCore' }[raw.source] || 'Maxroll',
+    sourceName: { mobalytics: 'Mobalytics', d2core: 'DiabloCore', infinitybuilds: 'Infinity Builds' }[raw.source] || 'Maxroll',
     author: raw.author || null,
     activeProfile: meta.profileIndex ?? data.activeProfile ?? 0,
     profiles,
